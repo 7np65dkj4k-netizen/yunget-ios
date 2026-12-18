@@ -21,7 +21,7 @@ def main() -> int:
     cfg["urlSchemes"] = ["yunget"]
 
     cfg["ios"] = {
-        "minimumSystemVersion": "16.0",
+        "minimumSystemVersion": "17.0",
         "buildNumber": "123",
         "orientations": ["portrait", "landscape"],
         "infoPlist": {
