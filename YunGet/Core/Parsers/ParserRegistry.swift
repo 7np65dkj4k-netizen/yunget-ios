@@ -37,6 +37,7 @@ final class ParserRegistry {
     private init() {
         register(DirectParser())
         register(GitHubParser())
+        register(LanzouParser())
         // 其余网盘解析器按移植进度逐个注册。
     }
 
