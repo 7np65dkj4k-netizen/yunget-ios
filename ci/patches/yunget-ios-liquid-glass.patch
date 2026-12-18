@@ -29,6 +29,107 @@ index 81648f8..3435716 100644
  	if dlDir == "" && runtime.GOOS == "android" {
  		pub := "/storage/emulated/0/Download/YunGet"
  		if err := os.MkdirAll(pub, 0o755); err == nil {
+diff --git a/yunget-mygo/internal/uiapp/app.go b/yunget-mygo/internal/uiapp/app.go
+index 8fc3a89..732469f 100644
+--- a/yunget-mygo/internal/uiapp/app.go
++++ b/yunget-mygo/internal/uiapp/app.go
+@@ -11,6 +11,7 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"runtime"
++	"runtime/debug"
+ 	"strings"
+ 	"sync"
+ 	"time"
+@@ -437,11 +438,15 @@ type pendingForgetEntry struct {
+ }
+ 
+ func NewApp() *App {
++	iosBootLog("NewApp: enter")
+ 	st, err := store.Open("")
+ 	if err != nil {
++		iosBootLog("NewApp: store.Open error: %v", err)
+ 		log.Fatalf("init store: %v", err)
+ 	}
++	iosBootLog("NewApp: store opened dir=%s", st.DataDir())
+ 	cfg := st.Settings()
++	iosBootLog("NewApp: settings loaded dlDir=%s", cfg.DownloadDir)
+ 	eng, _ := turbodl.Open(turbodl.EngineOptions{
+ 		CheckpointDir:         filepath.Join(st.DataDir(), "checkpoints"),
+ 		MaxActiveTasks:        uint32(cfg.MaxConcurrentTasks),
+@@ -449,9 +454,12 @@ func NewApp() *App {
+ 		BufferBudgetBytes:     64 << 20,
+ 		GlobalSpeedLimitBytes: uint64(cfg.SpeedLimitMBPerSec * 1024 * 1024),
+ 	})
++	iosBootLog("NewApp: turbodl opened eng=%v", eng != nil)
+ 	pm := plugin.NewManager()
+ 	_, _ = pm.LoadScript("parser.custom.demo", "builtin:demo", sampleMoeJSPlugin)
++	iosBootLog("NewApp: plugin manager ready")
+ 	prepo, _ := plugin.OpenRepository(st.DataDir(), pm)
++	iosBootLog("NewApp: plugin repository opened %v", prepo != nil)
+ 	anCl := analytics.NewClient(cfg.InstallID, version.Current, cfg.AnonymousAnalyticsEnabled)
+ 	if cfg.AnonymousAnalyticsEnabled {
+ 		anCl.Track("app_open", nil)
+@@ -566,6 +574,7 @@ func NewApp() *App {
+ 
+ 	go a.taskSaveLoop()
+ 	go a.pollLoop()
++	iosBootLog("NewApp: done")
+ 	return a
+ }
+ 
+@@ -1688,7 +1697,15 @@ func (a *App) inspectTasksWatchdogLocked(now time.Time) {
+ }
+ 
+ func Run() {
++	iosBootLog("Run: enter")
++	defer func() {
++		if r := recover(); r != nil {
++			iosBootLog("Run: PANIC %v\n%s", r, debug.Stack())
++			panic(r)
++		}
++	}()
+ 	app := NewApp()
++	iosBootLog("Run: NewApp returned")
+ 	defer func() {
+ 		if r := recover(); r != nil {
+ 			app.reportBlackboxEvent(diagnostics.FlightEvent{
+@@ -1751,6 +1768,13 @@ func Run() {
+ 		app.mu.Unlock()
+ 	})
+ 	mygo.App.WhenReady(func() {
++		iosBootLog("WhenReady: enter")
++		defer func() {
++			if r := recover(); r != nil {
++				iosBootLog("WhenReady: PANIC %v\n%s", r, debug.Stack())
++				panic(r)
++			}
++		}()
+ 		// 窗口创建前即同步系统深浅色外观，防止深色模式下标题栏与 Windows 11 Acrylic 首帧闪白
+ 		app.syncNativeThemeSourceLocked(cfg.ThemeMode, true)
+ 		initVib := vibrancyFor(cfg)
+@@ -1893,8 +1917,10 @@ func Run() {
+ 				app.tray = tr
+ 			}
+ 		}
++		iosBootLog("WhenReady: window created content=%v win=%v", content != nil, app.win != nil)
+ 	})
+ 	defer func() {
++		iosBootLog("Run: exiting")
+ 		app.stopPollLoop()
+ 		platform.SetTaskbarProgress(platform.TaskbarNone, 0, 0)
+ 		if app.clipWatchOff != nil {
+@@ -1924,7 +1950,10 @@ func Run() {
+ 		}
+ 		app.mu.Unlock()
+ 	}()
++	iosBootLog("Run: calling mygo.App.Run")
+ 	if err := mygo.App.Run(); err != nil {
++		iosBootLog("Run: mygo.App.Run error: %v", err)
+ 		log.Fatal(err)
+ 	}
++	iosBootLog("Run: mygo.App.Run returned nil")
+ }
 diff --git a/yunget-mygo/internal/uiapp/mobile_classic.go b/yunget-mygo/internal/uiapp/mobile_classic.go
 index 9c36703..ea9b354 100644
 --- a/yunget-mygo/internal/uiapp/mobile_classic.go
@@ -133,15 +234,20 @@ index cbf4bb9..4b17a1a 100644
  							if idx > 0 {
 diff --git a/yunget-mygo/internal/uiapp/mobile_ios_glass.go b/yunget-mygo/internal/uiapp/mobile_ios_glass.go
 new file mode 100644
-index 0000000..61754dd
+index 0000000..775c417
 --- /dev/null
 +++ b/yunget-mygo/internal/uiapp/mobile_ios_glass.go
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,50 @@
 +//go:build ios
 +
 +package uiapp
 +
 +import (
++	"fmt"
++	"os"
++	"path/filepath"
++	"time"
++
 +	"github.com/egoist/mygo/plugins/glass"
 +	ui "github.com/jiayuxuan123/yunget-mygo/internal/mygoui"
 +)
@@ -166,12 +272,28 @@ index 0000000..61754dd
 +func iosGlassInteractive(e ui.Element, radius float32) ui.Element {
 +	return e.Radius(radius).Material(glass.Glass{Style: glass.Clear, Interactive: true}).Clip()
 +}
++
++// iosBootLog 把启动/运行期关键节点追加写入 Documents/yunget-boot.log，便于在模拟器容器中排查闪退。
++func iosBootLog(format string, args ...any) {
++	home, err := os.UserHomeDir()
++	if err != nil || home == "" {
++		return
++	}
++	dir := filepath.Join(home, "Documents")
++	_ = os.MkdirAll(dir, 0o755)
++	f, err := os.OpenFile(filepath.Join(dir, "yunget-boot.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
++	if err != nil {
++		return
++	}
++	defer f.Close()
++	_, _ = fmt.Fprintf(f, "%s %s\n", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
++}
 diff --git a/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go b/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go
 new file mode 100644
-index 0000000..8cf7059
+index 0000000..e3a07aa
 --- /dev/null
 +++ b/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,19 @@
 +//go:build !ios
 +
 +package uiapp
@@ -189,6 +311,8 @@ index 0000000..8cf7059
 +func iosGlassBar(e ui.Element, radius float32) ui.Element { return e }
 +
 +func iosGlassInteractive(e ui.Element, radius float32) ui.Element { return e }
++
++func iosBootLog(format string, args ...any) {}
 diff --git a/yunget-mygo/internal/uiapp/mobile_resolve.go b/yunget-mygo/internal/uiapp/mobile_resolve.go
 index 359e0fd..ef0db42 100644
 --- a/yunget-mygo/internal/uiapp/mobile_resolve.go
