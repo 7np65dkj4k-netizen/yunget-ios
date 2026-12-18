@@ -23,12 +23,23 @@
 推送到 `main` 后 GitHub Actions（`macos-15-intel`）自动执行：
 
 1. 拉取上游 `jiayuxuan123/YunGet`（固定提交）与 `egoist/mygo`（`v1.0.0-beta.4`）
-2. 应用 `ci/patch_mygo_ios.py`（允许 `MYGO_IOS_UNSIGNED=1` 输出未签名 IPA）与 `ci/patches/yunget-ios-liquid-glass.patch`（iOS 液态玻璃适配）
-3. 写入 iOS 配置（显示名「云取」、`com.yunget.app`、最低 iOS 17.0、文件共享、`yunget://` URL Scheme）
-4. `mygo build -platform ios` 生成 `YunGet-2.8.13-unsigned.ipa`（arm64，未签名）
-5. 追加模拟器构建与启动冒烟测试（截图 + 进程存活校验）
+2. 应用 `ci/patch_mygo_ios.py`：
+   - 允许 `MYGO_IOS_UNSIGNED=1` 输出未签名 IPA；
+   - iOS 宿主改用 ObjC 协议 shim 调用 `callAsyncJavaScript:arguments:inFrame:inContentWorld:completionHandler:`，去掉对 `libswiftWebKit.dylib` 的强链接（iOS 17/18 运行时与模拟器均不携带该库，否则启动即在 dyld 阶段闪退）
+3. 应用 `ci/patches/yunget-ios-liquid-glass.patch`：iOS 液态玻璃适配（悬浮玻璃底栏/玻璃卡片/玻璃提示条）+ iOS 数据目录（`Library/Application Support/YunGet`）与默认下载目录（`Documents/Downloads`）
+4. 写入 iOS 配置（显示名「云取」、`com.yunget.app`、最低 iOS 17.0、文件共享、`yunget://` URL Scheme）
+5. `mygo build -platform ios` 生成 `YunGet-2.8.13-unsigned.ipa`（arm64，未签名），并用 `otool -L` 校验未链接 `libswiftWebKit.dylib`
 
-产物：Actions artifact `YunGet-ios-ipa`（`YunGet-2.8.13-unsigned.ipa` + `sha256.txt`）。
+产物：Actions artifact `YunGet-ios-ipa`（`YunGet-2.8.13-unsigned.ipa` + `sha256.txt` + `linked.txt`）。
+
+另有独立工作流 `iOS Simulator Smoke Test`（手动触发）：构建 `ios/simulator` 版，安装到 iPhone 模拟器并启动，等待首帧渲染（模拟器上 Metal 着色器首次编译约 40 秒）后截图，同时导出 `Documents/yunget-boot.log`、进程存活状态与系统日志。
+
+### 当前已验证产物
+
+- 文件：`YunGet-2.8.13-unsigned.ipa`（10,468,993 字节）
+- SHA-256：`116c3a1b5f983385adeddaf6161206655a0a96adca1b1292ad1ea8f96ae73997`
+- 模拟器（iPhone / iOS 18.5）冒烟通过：进程存活，启动日志显示数据目录/下载目录/下载引擎/插件仓库/窗口创建正常，首帧渲染出「云取」解析页与悬浮液态玻璃底栏（解析 / 网盘 / 下载 / 设置）。
+- 依赖库校验：`otool -L` 无 `libswiftWebKit.dylib`，仅依赖系统框架与 Swift 标准库。
 
 ## 安装
 
