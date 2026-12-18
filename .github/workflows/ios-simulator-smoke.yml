@@ -64,6 +64,16 @@ jobs:
           "$GITHUB_WORKSPACE/mygo-bin" build -platform ios/simulator 2>&1 | tee "$GITHUB_WORKSPACE/sim-build.log"
           ls -la build/ios-simulator
 
+      - name: Check linked libraries
+        run: |
+          set -euo pipefail
+          BIN=upstream/yunget-mygo/build/ios-simulator/YunGet.app/YunGet
+          otool -L "$BIN" | tee otool.txt
+          if grep -qi swiftWebKit otool.txt; then
+            echo "ERROR: executable links libswiftWebKit.dylib"
+            exit 1
+          fi
+
       - name: Boot simulator, install, launch, screenshot
         run: |
           set -uo pipefail
@@ -129,6 +139,7 @@ jobs:
             alive.txt
             boot.log
             launch.txt
+            otool.txt
             sim-build.log
             crash/
           if-no-files-found: ignore

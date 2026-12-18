@@ -82,6 +82,13 @@ jobs:
           APP=$(find /tmp/ipa-check/Payload -maxdepth 1 -name '*.app' | head -1)
           echo "APP=$APP"
           /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" || true
+          EXE=$(find "$APP" -maxdepth 1 -type f -perm +111 | head -1)
+          echo "EXE=$EXE"
+          otool -L "$EXE" | tee linked.txt
+          if grep -qi swiftWebKit linked.txt; then
+            echo "ERROR: executable links libswiftWebKit.dylib (missing on iOS 17/18 runtimes)"
+            exit 1
+          fi
           if codesign -dv "$APP" 2>&1; then
             echo "WARNING: bundle is signed"
           else
@@ -95,6 +102,7 @@ jobs:
           path: |
             YunGet-*-unsigned.ipa
             sha256.txt
+            linked.txt
 
       - name: Upload build log on failure
         if: failure()
