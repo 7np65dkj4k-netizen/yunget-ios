@@ -30,7 +30,7 @@ index 81648f8..3435716 100644
  		pub := "/storage/emulated/0/Download/YunGet"
  		if err := os.MkdirAll(pub, 0o755); err == nil {
 diff --git a/yunget-mygo/internal/uiapp/app.go b/yunget-mygo/internal/uiapp/app.go
-index 8fc3a89..732469f 100644
+index 8fc3a89..498220a 100644
 --- a/yunget-mygo/internal/uiapp/app.go
 +++ b/yunget-mygo/internal/uiapp/app.go
 @@ -11,6 +11,7 @@ import (
@@ -41,7 +41,15 @@ index 8fc3a89..732469f 100644
  	"strings"
  	"sync"
  	"time"
-@@ -437,11 +438,15 @@ type pendingForgetEntry struct {
+@@ -361,6 +362,7 @@ type App struct {
+ 	marketIndexes      map[string]*plugin.MarketIndex
+ 
+ 	// 零轮询剪贴板与系统栏状态去重 + 移动端新增交互状态
++	loggedFirstView       bool
+ 	lastClipCheckAt       time.Time
+ 	clipWatchOff          func()
+ 	lastBarStyle          mygo.BarStyle
+@@ -437,11 +439,15 @@ type pendingForgetEntry struct {
  }
  
  func NewApp() *App {
@@ -57,7 +65,7 @@ index 8fc3a89..732469f 100644
  	eng, _ := turbodl.Open(turbodl.EngineOptions{
  		CheckpointDir:         filepath.Join(st.DataDir(), "checkpoints"),
  		MaxActiveTasks:        uint32(cfg.MaxConcurrentTasks),
-@@ -449,9 +454,12 @@ func NewApp() *App {
+@@ -449,9 +455,12 @@ func NewApp() *App {
  		BufferBudgetBytes:     64 << 20,
  		GlobalSpeedLimitBytes: uint64(cfg.SpeedLimitMBPerSec * 1024 * 1024),
  	})
@@ -70,7 +78,7 @@ index 8fc3a89..732469f 100644
  	anCl := analytics.NewClient(cfg.InstallID, version.Current, cfg.AnonymousAnalyticsEnabled)
  	if cfg.AnonymousAnalyticsEnabled {
  		anCl.Track("app_open", nil)
-@@ -566,6 +574,7 @@ func NewApp() *App {
+@@ -566,6 +575,7 @@ func NewApp() *App {
  
  	go a.taskSaveLoop()
  	go a.pollLoop()
@@ -78,7 +86,20 @@ index 8fc3a89..732469f 100644
  	return a
  }
  
-@@ -1688,7 +1697,15 @@ func (a *App) inspectTasksWatchdogLocked(now time.Time) {
+@@ -1309,7 +1319,11 @@ func (a *App) view(c *ui.Context) {
+ 	cfg := a.store.Settings()
+ 	sysDark := a.resolveSystemDarkLocked(c, cfg.ThemeMode)
+ 	p := a.paletteFor(cfg, sysDark)
+-	vw, _ := c.Size()
++	vw, vh := c.Size()
++	if !a.loggedFirstView {
++		a.loggedFirstView = true
++		iosBootLog("view: first frame vw=%v vh=%v", vw, vh)
++	}
+ 	if runtime.GOOS != "android" && vw >= 680 {
+ 		p = desktopPalette(p, cfg)
+ 	}
+@@ -1688,7 +1702,15 @@ func (a *App) inspectTasksWatchdogLocked(now time.Time) {
  }
  
  func Run() {
@@ -94,7 +115,7 @@ index 8fc3a89..732469f 100644
  	defer func() {
  		if r := recover(); r != nil {
  			app.reportBlackboxEvent(diagnostics.FlightEvent{
-@@ -1751,6 +1768,13 @@ func Run() {
+@@ -1751,6 +1773,13 @@ func Run() {
  		app.mu.Unlock()
  	})
  	mygo.App.WhenReady(func() {
@@ -108,7 +129,7 @@ index 8fc3a89..732469f 100644
  		// 窗口创建前即同步系统深浅色外观，防止深色模式下标题栏与 Windows 11 Acrylic 首帧闪白
  		app.syncNativeThemeSourceLocked(cfg.ThemeMode, true)
  		initVib := vibrancyFor(cfg)
-@@ -1893,8 +1917,10 @@ func Run() {
+@@ -1893,8 +1922,10 @@ func Run() {
  				app.tray = tr
  			}
  		}
@@ -119,7 +140,7 @@ index 8fc3a89..732469f 100644
  		app.stopPollLoop()
  		platform.SetTaskbarProgress(platform.TaskbarNone, 0, 0)
  		if app.clipWatchOff != nil {
-@@ -1924,7 +1950,10 @@ func Run() {
+@@ -1924,7 +1955,10 @@ func Run() {
  		}
  		app.mu.Unlock()
  	}()
