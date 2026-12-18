@@ -1,58 +1,92 @@
-name: Build iOS IPA
+name: Build iOS IPA (YunGet Go + MyGo)
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'YunGet/**'
-      - 'project.yml'
-      - '.github/workflows/ios-build.yml'
   workflow_dispatch:
 
 concurrency:
   group: ios-build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  UPSTREAM_REPO: https://github.com/jiayuxuan123/YunGet.git
+  UPSTREAM_SHA: a1748d452efb218092c9207f15f372a606cb0407
+  MYGO_REPO: https://github.com/egoist/mygo.git
+  MYGO_TAG: v1.0.0-beta.4
+
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install XcodeGen
+      - name: Clone upstream YunGet (Go client)
         run: |
-          curl -sL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.artifactbundle.zip
-          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
-          BIN=$(find /tmp/xcodegen -type f -name xcodegen | head -1)
-          echo "xcodegen bin: $BIN"
-          chmod +x "$BIN"
-          mkdir -p "$HOME/.local/bin"
-          ln -sf "$BIN" "$HOME/.local/bin/xcodegen"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/xcodegen" --version
+          set -euo pipefail
+          mkdir -p upstream
+          cd upstream
+          git init -q
+          git remote add origin "$UPSTREAM_REPO"
+          if git fetch --depth 1 origin "$UPSTREAM_SHA" 2>/dev/null; then
+            git checkout -q FETCH_HEAD
+          else
+            echo "pinned commit unavailable, falling back to main"
+            git fetch --depth 1 origin main
+            git checkout -q FETCH_HEAD
+          fi
+          test -f yunget-mygo/go.mod
+          cat yunget-mygo/internal/version/version.go
 
-      - name: Generate Xcode project
-        run: xcodegen generate
+      - name: Clone MyGo framework at pinned tag
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$MYGO_TAG" "$MYGO_REPO" mygo-src
 
-      - name: Build unsigned app
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: upstream/yunget-mygo/go.mod
+          cache: false
+
+      - name: Patch MyGo for unsigned IPA + configure app
+        run: |
+          set -euo pipefail
+          python3 ci/patch_mygo_ios.py mygo-src
+          python3 ci/configure_yunget.py upstream/yunget-mygo/mygo.json
+
+      - name: Build MyGo CLI
+        run: |
+          set -euo pipefail
+          (cd mygo-src && go build -o "$GITHUB_WORKSPACE/mygo-bin" ./cmd/mygo)
+          "$GITHUB_WORKSPACE/mygo-bin" --version || true
+
+      - name: Build unsigned iOS IPA
         run: |
           set -o pipefail
-          xcodebuild -project YunGet.xcodeproj -scheme YunGet -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | tail -100
+          cd upstream/yunget-mygo
+          go mod edit -replace "github.com/egoist/mygo=$GITHUB_WORKSPACE/mygo-src"
+          go mod tidy 2>&1 | tee "$GITHUB_WORKSPACE/build.log" || true
+          MYGO_IOS_UNSIGNED=1 "$GITHUB_WORKSPACE/mygo-bin" build -platform ios 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
 
-      - name: Package unsigned IPA
+      - name: Package & verify
         run: |
-          APP=build/Build/Products/Release-iphoneos/YunGet.app
-          test -d "$APP"
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
-          rm -rf Payload && mkdir -p Payload
-          cp -R "$APP" Payload/
-          zip -qry "YunGet-${VERSION}-unsigned.ipa" Payload
-          shasum -a 256 "YunGet-${VERSION}-unsigned.ipa" | tee sha256.txt
-          echo "IPA=YunGet-${VERSION}-unsigned.ipa" >> "$GITHUB_ENV"
+          set -euo pipefail
+          SRC=$(find upstream/yunget-mygo/build -name '*.ipa' | head -1)
+          echo "IPA built at: $SRC"
+          test -n "$SRC"
+          cp "$SRC" "YunGet-2.8.13-unsigned.ipa"
+          rm -rf /tmp/ipa-check && mkdir -p /tmp/ipa-check
+          unzip -q "YunGet-2.8.13-unsigned.ipa" -d /tmp/ipa-check
+          APP=$(find /tmp/ipa-check/Payload -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$APP"
+          /usr/libexec/PlistBuddy -c "Print" "$APP/Info.plist" || true
+          if codesign -dv "$APP" 2>&1; then
+            echo "WARNING: bundle is signed"
+          else
+            echo "OK: bundle is unsigned"
+          fi
+          shasum -a 256 "YunGet-2.8.13-unsigned.ipa" | tee sha256.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -67,3 +101,4 @@ jobs:
         with:
           name: build-log
           path: build.log
+          if-no-files-found: ignore
