@@ -1,45 +1,42 @@
-# 云取 YunGet · iOS 移植版
+# 云取 YunGet · iOS 版
 
-将安卓原生应用 **云取 YunGet**（v2.8.13，包名 `com.yunget.app`，Kotlin + Jetpack Compose）移植到 iOS 的 SwiftUI 原生工程。
-上游项目：[jiayuxuan123/YunGet](https://github.com/jiayuxuan123/YunGet)（AGPL-3.0，源自 [CYQawa/YunX](https://github.com/CYQawa/YunX)）。
+将安卓应用 **云取 YunGet**（v2.8.13，包名 `com.yunget.app`）完整移植到 iOS。
 
-## 当前进度
+- 上游项目：[jiayuxuan123/YunGet](https://github.com/jiayuxuan123/YunGet)（AGPL-3.0，源自 [CYQawa/YunX](https://github.com/CYQawa/YunX)）
+- 构建方式：直接编译上游官方 Go 客户端 `yunget-mygo`（与 Windows 端同源、功能完整），通过 **MyGo** 原生 UI 框架（Metal 渲染）生成 iOS 原生应用，不经过 WebView 套壳。
 
-| 模块 | 状态 |
+## 功能（与安卓版一致）
+
+| 模块 | 说明 |
 |---|---|
-| XcodeGen 工程 + GitHub Actions 未签名 IPA | ✅ |
-| 四 Tab 界面（解析 / 网盘 / 下载 / 设置，Material 3 风格） | ✅ |
-| 分享链接识别（13 个网盘 + 直链 + GitHub + 磁力，正则 1:1 移植） | ✅ |
-| 多线程分段下载（Range 分片、断点续传、暂停/继续/重试、速度/ETA） | ✅ |
-| 任务持久化、文件名去重、下载目录（文件 App 可见） | ✅ |
-| 直链 / GitHub 下载 | ✅ |
-| 网盘登录（应用内 WKWebView + Cookie 抓取，Keychain 保存） | ✅ 框架已通 |
-| 网盘认证 JSON 导出/导入、日志导出、线程数/并发/主题设置 | ✅ |
-| 蓝奏云解析（匿名分享：文件/文件夹/提取码/直链探测） | ✅ 已移植，待真机验证 |
-| 蓝奏优享解析 | 🚧 待移植 |
-| 夸克 / UC / 迅雷 / 百度 / 123 / 139 / 115 / 广雅 / 小飞机 / 城通解析 | 🚧 待移植 |
-| 网盘文件浏览、转存、容量 | 🚧 待移植 |
-| JS 插件引擎（TurboDL 插件 ABI，JavaScriptCore） | 🚧 待移植 |
-| 视频解析（B 站/微博/抖音等）、HLS/BT/磁力 | 🚧 待移植 |
+| 17 个网盘解析 | 夸克 / UC / 迅雷 / 百度 / 阿里云盘 / 123 / 139 / 115 / 天翼 / 微云 / 联通沃盘 / PikPak / 小飞机 / 城通 / 光鸭 / 蓝奏云 / 蓝奏云优享 |
+| 其它来源 | HTTP/HTTPS 直链、HLS/DASH、BT/磁力、GitHub 仓库文件 |
+| 视频解析 | B 站、微博、抖音、小红书、快手、Pixiv 等 |
+| 网盘能力 | 网页登录抓 Cookie、目录浏览、取直链、转存/移动/容量等驱动操作、认证导入导出 |
+| 下载引擎 | 多线程分段下载、断点续传、暂停/继续/重试、并发任务队列、速度/ETA、完成校验 |
+| 插件 | JS 插件引擎（`__turbodlCall` / `__turbodlRegister` / `__turbodlLog` ABI）与插件市场 |
+| 界面 | 解析 / 网盘 / 下载 / 设置 四 Tab（Material 3 移动界面 1:1 还原）+ 全部子页面、弹层 |
+| iOS 液态玻璃 | 悬浮玻璃底栏、玻璃卡片、玻璃提示条、玻璃交互按钮（MyGo Liquid Glass 着色器，Metal 渲染） |
 
 ## 构建
 
-推送到 `main` 后 GitHub Actions（macos-latest）自动执行：
+推送到 `main` 后 GitHub Actions（`macos-15-intel`）自动执行：
 
-1. `brew install xcodegen`
-2. `xcodegen generate`
-3. `xcodebuild -project YunGet.xcodeproj -scheme YunGet -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build`
-4. 打包 `YunGet-2.8.13-unsigned.ipa` 并上传 artifact
+1. 拉取上游 `jiayuxuan123/YunGet`（固定提交）与 `egoist/mygo`（`v1.0.0-beta.4`）
+2. 应用 `ci/patch_mygo_ios.py`（允许 `MYGO_IOS_UNSIGNED=1` 输出未签名 IPA）与 `ci/patches/yunget-ios-liquid-glass.patch`（iOS 液态玻璃适配）
+3. 写入 iOS 配置（显示名「云取」、`com.yunget.app`、最低 iOS 17.0、文件共享、`yunget://` URL Scheme）
+4. `mygo build -platform ios` 生成 `YunGet-2.8.13-unsigned.ipa`（arm64，未签名）
+5. 追加模拟器构建与启动冒烟测试（截图 + 进程存活校验）
 
-本地需要 macOS + Xcode + XcodeGen。
+产物：Actions artifact `YunGet-ios-ipa`（`YunGet-2.8.13-unsigned.ipa` + `sha256.txt`）。
 
 ## 安装
 
-与 PassVault 相同：下载 Actions 里的未签名 IPA，用 Sideloadly 配合免费 Apple ID 自签安装（7 天有效，最多 3 个 App）。
+下载未签名 IPA，用 Sideloadly 配合免费 Apple ID 自签安装（7 天有效，最多 3 个 App）。需 iOS 17.0 及以上。
 
 ## 说明
 
-- 所有解析、登录态与下载都在本机完成，不经过任何中转服务器。
-- 网盘 Cookie 保存在 Keychain（`AfterFirstUnlockThisDeviceOnly`）。
-- 下载文件保存在 App 的 `Documents/Downloads`，可通过「文件」App → 我的 iPhone → 云取 访问。
+- 所有解析、登录态与下载都在本机完成，不经过中转服务器。
+- 下载文件保存在 App 沙盒内，可通过「文件」App → 我的 iPhone → 云取 访问（已开启 `UIFileSharingEnabled`）。
 - 本工程遵循 GNU AGPL-3.0，见 `LICENSE` 与 `NOTICE`。
+- 目录中的 `YunGet/` SwiftUI 工程为早期原型，已不再作为发布构建。

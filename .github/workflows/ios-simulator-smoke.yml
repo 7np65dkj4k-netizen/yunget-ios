@@ -1,0 +1,114 @@
+name: iOS Simulator Smoke Test
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-simulator-smoke
+  cancel-in-progress: true
+
+env:
+  UPSTREAM_REPO: https://github.com/jiayuxuan123/YunGet.git
+  UPSTREAM_SHA: a1748d452efb218092c9207f15f372a606cb0407
+  MYGO_REPO: https://github.com/egoist/mygo.git
+  MYGO_TAG: v1.0.0-beta.4
+
+jobs:
+  smoke:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone upstream YunGet (Go client)
+        run: |
+          set -euo pipefail
+          mkdir -p upstream
+          cd upstream
+          git init -q
+          git remote add origin "$UPSTREAM_REPO"
+          if git fetch --depth 1 origin "$UPSTREAM_SHA" 2>/dev/null; then
+            git checkout -q FETCH_HEAD
+          else
+            git fetch --depth 1 origin main
+            git checkout -q FETCH_HEAD
+          fi
+          test -f yunget-mygo/go.mod
+
+      - name: Clone MyGo framework at pinned tag
+        run: git clone --depth 1 --branch "$MYGO_TAG" "$MYGO_REPO" mygo-src
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: upstream/yunget-mygo/go.mod
+          cache: false
+
+      - name: Patch MyGo + app
+        run: |
+          set -euo pipefail
+          python3 ci/patch_mygo_ios.py mygo-src
+          git -C upstream apply "$GITHUB_WORKSPACE/ci/patches/yunget-ios-liquid-glass.patch"
+          python3 ci/configure_yunget.py upstream/yunget-mygo/mygo.json
+
+      - name: Build MyGo CLI
+        run: |
+          set -euo pipefail
+          (cd mygo-src && go build -o "$GITHUB_WORKSPACE/mygo-bin" ./cmd/mygo)
+
+      - name: Build simulator app
+        run: |
+          set -euo pipefail
+          cd upstream/yunget-mygo
+          go mod edit -replace "github.com/egoist/mygo=$GITHUB_WORKSPACE/mygo-src"
+          go mod tidy
+          "$GITHUB_WORKSPACE/mygo-bin" build -platform ios/simulator 2>&1 | tee "$GITHUB_WORKSPACE/sim-build.log"
+          ls -la build/ios-simulator
+
+      - name: Boot simulator, install, launch, screenshot
+        run: |
+          set -uo pipefail
+          run_to() {
+            local secs="$1"; shift
+            echo "[run_to ${secs}s] $*"
+            perl -e 'alarm shift; exec @ARGV' "$secs" "$@" 2>&1
+            echo "[run_to exit $?] $*"
+            return 0
+          }
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/') || true
+          echo "simulator udid: $UDID"
+          echo "=== boot ==="
+          run_to 60 xcrun simctl boot "$UDID" || true
+          echo "=== bootstatus (up to 10 min; first boot runs data migration) ==="
+          run_to 600 xcrun simctl bootstatus "$UDID" -b || true
+          xcrun simctl list devices | grep -i booted || true
+          APP=upstream/yunget-mygo/build/ios-simulator/YunGet.app
+          ls -la "$APP"
+          echo "=== install ==="
+          run_to 120 xcrun simctl install "$UDID" "$APP" || true
+          echo "=== launch ==="
+          run_to 60 xcrun simctl launch "$UDID" com.yunget.app 2>&1 | tee launch.txt || true
+          sleep 20
+          echo "=== screenshot ==="
+          run_to 60 xcrun simctl io "$UDID" screenshot screenshot.png || true
+          echo "=== alive check ==="
+          run_to 30 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i "yunget" | tee alive.txt || true
+          echo "=== app log ==="
+          run_to 60 xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "YunGet"' --style compact > app.log 2>&1 || true
+          tail -100 app.log || true
+          echo "=== crash reports ==="
+          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i yunget || true
+          if grep -qi "yunget" alive.txt; then echo "APP_ALIVE"; else echo "APP_NOT_ALIVE"; fi
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+
+      - name: Upload simulator artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-smoke
+          path: |
+            screenshot.png
+            app.log
+            alive.txt
+            launch.txt
+            sim-build.log
+          if-no-files-found: ignore
