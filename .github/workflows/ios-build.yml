@@ -53,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 ci/patch_mygo_ios.py mygo-src
+          git -C upstream apply "$GITHUB_WORKSPACE/ci/patches/yunget-ios-liquid-glass.patch"
           python3 ci/configure_yunget.py upstream/yunget-mygo/mygo.json
 
       - name: Build MyGo CLI
@@ -115,19 +116,34 @@ jobs:
         if: success()
         run: |
           set -uo pipefail
+          run_to() {
+            local secs="$1"; shift
+            echo "[run_to ${secs}s] $*"
+            perl -e 'alarm shift; exec @ARGV' "$secs" "$@" 2>&1
+            echo "[run_to exit $?] $*"
+          }
           UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           echo "simulator udid: $UDID"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b || true
+          echo "=== boot ==="
+          run_to 30 xcrun simctl boot "$UDID"
+          echo "=== bootstatus ==="
+          run_to 150 xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep -i booted || true
           APP=upstream/yunget-mygo/build/ios-simulator/YunGet.app
           ls -la "$APP"
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" com.yunget.app 2>&1 | tee launch.txt
+          echo "=== install ==="
+          run_to 120 xcrun simctl install "$UDID" "$APP"
+          echo "=== launch ==="
+          run_to 60 xcrun simctl launch "$UDID" com.yunget.app 2>&1 | tee launch.txt
           sleep 15
-          xcrun simctl io "$UDID" screenshot screenshot.png || true
-          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i "yunget" | tee alive.txt || true
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "YunGet"' --style compact > app.log 2>&1 || true
-          tail -120 app.log || true
+          echo "=== screenshot ==="
+          run_to 60 xcrun simctl io "$UDID" screenshot screenshot.png
+          echo "=== alive check ==="
+          run_to 30 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i "yunget" | tee alive.txt || true
+          echo "=== app log ==="
+          run_to 60 xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "YunGet"' --style compact > app.log 2>&1 || true
+          tail -80 app.log || true
+          echo "=== crash reports ==="
           ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i yunget || true
           if grep -qi "yunget" alive.txt; then echo "APP_ALIVE"; else echo "APP_NOT_ALIVE"; fi
 

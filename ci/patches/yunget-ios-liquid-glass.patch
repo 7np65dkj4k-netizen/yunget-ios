@@ -1,0 +1,311 @@
+diff --git a/yunget-mygo/internal/uiapp/mobile_classic.go b/yunget-mygo/internal/uiapp/mobile_classic.go
+index 9c36703..ea9b354 100644
+--- a/yunget-mygo/internal/uiapp/mobile_classic.go
++++ b/yunget-mygo/internal/uiapp/mobile_classic.go
+@@ -38,7 +38,7 @@ func (a *App) renderMobileClassicTab(c *ui.Context, s M3Scheme, cfg store.Settin
+ func (a *App) renderMobileClassicResolve(c *ui.Context, s M3Scheme, cfg store.Settings) {
+ 	isDirect := looksLikeDirectHTTP(a.rawInput)
+ 
+-	ui.Scroll(c.Key("mcls-res-scroll")).Fill().Padding(10, 16, 28, 16).Children(func() {
++	ui.Scroll(c.Key("mcls-res-scroll")).Fill().Padding(10, 16, iosMobileBottomInset(28), 16).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(14).Children(func() {
+ 			ui.Text(c, "粘贴分享链接，一键解析分享内容").FontSize(14).TextColor(s.OnSurfaceVariant)
+ 
+@@ -302,7 +302,7 @@ func (a *App) renderMobileClassicDrive(c *ui.Context, s M3Scheme, cfg store.Sett
+ 		})
+ 	}
+ 
+-	ui.Scroll(c.Key("mcls-drv-scroll")).Fill().Padding(8, 16, 28, 16).Children(func() {
++	ui.Scroll(c.Key("mcls-drv-scroll")).Fill().Padding(8, 16, iosMobileBottomInset(28), 16).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(14).Children(func() {
+ 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+ 				if M3FilledTonalBtn(c.Key("mcls-drv-ord"), s, MatSort, "平台排序").Grow(1).Clicked() {
+@@ -425,7 +425,7 @@ func (a *App) renderMobileClassicDownloads(c *ui.Context, s M3Scheme, cfg store.
+ 			}
+ 		})
+ 
+-		ui.Scroll(c.Key("mcls-dl-scroll")).Grow(1).FillWidth().Padding(6, 16, 28, 16).Children(func() {
++		ui.Scroll(c.Key("mcls-dl-scroll")).Grow(1).FillWidth().Padding(6, 16, iosMobileBottomInset(28), 16).Children(func() {
+ 			ui.Column(c).FillWidth().Gap(10).Children(func() {
+ 				// 经典批量操作条（DownloadBatchBar）
+ 				if len(a.tasks) > 0 {
+@@ -604,7 +604,7 @@ func (a *App) renderMobileClassicSettings(c *ui.Context, s M3Scheme, cfg store.S
+ 		}
+ 	}
+ 
+-	ui.Scroll(c.Key("mcls-set-scroll")).Fill().Padding(10, 16, 28, 16).Children(func() {
++	ui.Scroll(c.Key("mcls-set-scroll")).Fill().Padding(10, 16, iosMobileBottomInset(28), 16).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(8).Children(func() {
+ 			// 分区 1：下载（7 项）
+ 			secLabel("下载")
+diff --git a/yunget-mygo/internal/uiapp/mobile_downloads.go b/yunget-mygo/internal/uiapp/mobile_downloads.go
+index de76aac..645fd57 100644
+--- a/yunget-mygo/internal/uiapp/mobile_downloads.go
++++ b/yunget-mygo/internal/uiapp/mobile_downloads.go
+@@ -111,7 +111,7 @@ func (a *App) renderMobileDownloadsTab(c *ui.Context, s M3Scheme, cfg store.Sett
+ }
+ 
+ func (a *App) renderMobileDownloadPage(c *ui.Context, s M3Scheme, cfg store.Settings, pageIdx, doneCnt, downloading, pending, paused, failed int, totalSpeed uint64) {
+-	ui.Scroll(c.Key(fmt.Sprintf("mdl-scroll-%d", pageIdx))).Fill().Padding(4, 14, 24, 14).Children(func() {
++	ui.Scroll(c.Key(fmt.Sprintf("mdl-scroll-%d", pageIdx))).Fill().Padding(4, 14, iosMobileBottomInset(24), 14).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(12).Children(func() {
+ 			// DownloadOverview（DownloadScreen.kt:489-563）：标题 + 总速度 + 其他状态 + 右侧 MoreVert
+ 			if len(a.tasks) > 0 {
+diff --git a/yunget-mygo/internal/uiapp/mobile_drive.go b/yunget-mygo/internal/uiapp/mobile_drive.go
+index cbf4bb9..4b17a1a 100644
+--- a/yunget-mygo/internal/uiapp/mobile_drive.go
++++ b/yunget-mygo/internal/uiapp/mobile_drive.go
+@@ -75,7 +75,7 @@ func (a *App) renderMobileDriveTab(c *ui.Context, s M3Scheme, cfg store.Settings
+ 				ui.Text(c, groupTitle).FontSize(15).TextColor(s.OnSurface).Grow(1)
+ 				ui.Textf(c, "%d 个平台", len(list)).FontSize(13).TextColor(s.OnSurfaceVariant)
+ 			})
+-			ui.Column(c).FillWidth().Padding(4).Radius(20).Background(s.SurfaceContainerLow).Children(func() {
++			iosGlassCard(ui.Column(c).FillWidth().Padding(4), 20, s.SurfaceContainerLow).Children(func() {
+ 				for idx, dk := range list {
+ 					kind := dk
+ 					if idx > 0 {
+@@ -143,7 +143,7 @@ func (a *App) renderMobileDriveTab(c *ui.Context, s M3Scheme, cfg store.Settings
+ 		})
+ 	}
+ 
+-	ui.Scroll(c.Key("mdrv-scroll")).Fill().Padding(10, 16, 24, 16).Children(func() {
++	ui.Scroll(c.Key("mdrv-scroll")).Fill().Padding(10, 16, iosMobileBottomInset(24), 16).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(14).Children(func() {
+ 			// 1. DriveOverview（2.7.48 DriveScreen.kt:811：PrimaryContainer, Radius 18dp）
+ 			ui.Row(c).FillWidth().Padding(14).Gap(12).Radius(18).Background(s.PrimaryContainer).AlignItems(ui.Center).Children(func() {
+@@ -175,7 +175,7 @@ func (a *App) renderMobileDriveTab(c *ui.Context, s M3Scheme, cfg store.Settings
+ 			})
+ 
+ 			// 2. Display Options Card（1:1 对齐 DriveScreen.kt:753：color = surface，非硬白块）
+-			ui.Column(c).FillWidth().Padding(4).Radius(16).Background(s.Surface).Children(func() {
++			iosGlassCard(ui.Column(c).FillWidth().Padding(4), 16, s.Surface).Children(func() {
+ 				sortRow := mobile.Ink(ui.ButtonBase(c.Key("mdrv-sort")).FillWidth().Padding(10, 12).Radius(16).Clip()).Children(func() {
+ 					ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+ 						ui.Icon(c, MatSort).Size(22, 22).TextColor(s.Primary)
+@@ -235,7 +235,7 @@ func (a *App) renderMobileDriveTab(c *ui.Context, s M3Scheme, cfg store.Settings
+ 					ui.Text(c, "官方网页网盘").FontSize(16).Bold().TextColor(s.OnSurface).Grow(1)
+ 					ui.Textf(c, "%d 个平台", len(OfficialWebDrives)).FontSize(13).TextColor(s.OnSurfaceVariant)
+ 				})
+-				ui.Column(c).FillWidth().Padding(4).Radius(24).Background(s.SurfaceContainerLow).Children(func() {
++				iosGlassCard(ui.Column(c).FillWidth().Padding(4), 24, s.SurfaceContainerLow).Children(func() {
+ 					for idx, wd := range OfficialWebDrives {
+ 						w := wd
+ 						if idx > 0 {
+@@ -272,7 +272,7 @@ func (a *App) renderMobileDriveTab(c *ui.Context, s M3Scheme, cfg store.Settings
+ 						ui.Text(c, "视频与辅助凭证").FontSize(16).Bold().TextColor(s.OnSurface).Grow(1)
+ 						ui.Textf(c, "%d 个平台", len(auxDrives)).FontSize(13).TextColor(s.OnSurfaceVariant)
+ 					})
+-					ui.Column(c).FillWidth().Padding(4).Radius(24).Background(s.SurfaceContainerLow).Children(func() {
++					iosGlassCard(ui.Column(c).FillWidth().Padding(4), 24, s.SurfaceContainerLow).Children(func() {
+ 						for idx, k := range auxDrives {
+ 							kind := k
+ 							if idx > 0 {
+diff --git a/yunget-mygo/internal/uiapp/mobile_ios_glass.go b/yunget-mygo/internal/uiapp/mobile_ios_glass.go
+new file mode 100644
+index 0000000..61754dd
+--- /dev/null
++++ b/yunget-mygo/internal/uiapp/mobile_ios_glass.go
+@@ -0,0 +1,29 @@
++//go:build ios
++
++package uiapp
++
++import (
++	"github.com/egoist/mygo/plugins/glass"
++	ui "github.com/jiayuxuan123/yunget-mygo/internal/mygoui"
++)
++
++// iosLiquidGlass 在 iOS 上启用液态玻璃材质（MyGo 原生 UI 的 Liquid Glass 着色器，Metal 渲染）。
++func iosLiquidGlass() bool { return true }
++
++// iosMobileBottomInset 为悬浮玻璃底栏预留的滚动底部留白。
++func iosMobileBottomInset(base float32) float32 { return base + 88 }
++
++// iosGlassCard 给卡片应用液态玻璃材质；非 iOS 保持原实色背景。
++func iosGlassCard(e ui.Element, radius float32, bg ui.Color) ui.Element {
++	return e.Radius(radius).Material(glass.Glass{Style: glass.Regular})
++}
++
++// iosGlassBar 给悬浮栏应用液态玻璃材质。
++func iosGlassBar(e ui.Element, radius float32) ui.Element {
++	return e.Radius(radius).Material(glass.Glass{Style: glass.Regular}).Clip()
++}
++
++// iosGlassInteractive 给可交互圆形按钮应用清透玻璃材质。
++func iosGlassInteractive(e ui.Element, radius float32) ui.Element {
++	return e.Radius(radius).Material(glass.Glass{Style: glass.Clear, Interactive: true}).Clip()
++}
+diff --git a/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go b/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go
+new file mode 100644
+index 0000000..8cf7059
+--- /dev/null
++++ b/yunget-mygo/internal/uiapp/mobile_ios_glass_other.go
+@@ -0,0 +1,17 @@
++//go:build !ios
++
++package uiapp
++
++import ui "github.com/jiayuxuan123/yunget-mygo/internal/mygoui"
++
++func iosLiquidGlass() bool { return false }
++
++func iosMobileBottomInset(base float32) float32 { return base }
++
++func iosGlassCard(e ui.Element, radius float32, bg ui.Color) ui.Element {
++	return e.Radius(radius).Background(bg)
++}
++
++func iosGlassBar(e ui.Element, radius float32) ui.Element { return e }
++
++func iosGlassInteractive(e ui.Element, radius float32) ui.Element { return e }
+diff --git a/yunget-mygo/internal/uiapp/mobile_resolve.go b/yunget-mygo/internal/uiapp/mobile_resolve.go
+index 359e0fd..ef0db42 100644
+--- a/yunget-mygo/internal/uiapp/mobile_resolve.go
++++ b/yunget-mygo/internal/uiapp/mobile_resolve.go
+@@ -18,10 +18,10 @@ import (
+ func (a *App) renderMobileResolveTab(c *ui.Context, s M3Scheme, _ store.Settings) {
+ 	isDirect := looksLikeDirectHTTP(a.rawInput)
+ 
+-	ui.Scroll(c.Key("mres-scroll")).Fill().Padding(10, 16, 24, 16).Children(func() {
++	ui.Scroll(c.Key("mres-scroll")).Fill().Padding(10, 16, iosMobileBottomInset(24), 16).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(14).Children(func() {
+ 			// 1. 解析链接主工作区（1:1 对齐 2.7.48 ResolveScreen.kt:532：color = surface，无灰底硬白块）
+-			ui.Column(c).FillWidth().Padding(14).Gap(10).Radius(16).Background(s.Surface).Children(func() {
++			iosGlassCard(ui.Column(c).FillWidth().Padding(14).Gap(10), 16, s.Surface).Children(func() {
+ 				if a.clipboardCandidate != "" && a.clipboardCandidate != a.rawInput {
+ 					ui.Row(c.Key("mres-clip")).FillWidth().Padding(10, 12).Gap(10).Radius(14).Background(s.PrimaryContainer).AlignItems(ui.Center).
+ 						Transition(ui.ElementTransition{
+@@ -178,7 +178,7 @@ func (a *App) renderMobileResolveTab(c *ui.Context, s M3Scheme, _ store.Settings
+ 				})
+ 
+ 				if len(pinned) == 0 {
+-					ui.Row(c).FillWidth().Padding(14).Gap(12).Radius(14).Background(s.SurfaceContainerLow).AlignItems(ui.Center).Children(func() {
++					iosGlassCard(ui.Row(c).FillWidth().Padding(14).Gap(12), 14, s.SurfaceContainerLow).AlignItems(ui.Center).Children(func() {
+ 						ui.Icon(c, MatAddToHomeScreen).Size(24, 24).TextColor(s.OnSurfaceVariant)
+ 						ui.Column(c).Grow(1).Gap(2).Children(func() {
+ 							ui.Text(c, "还没有主页快捷方式").FontSize(14).TextColor(s.OnSurface)
+diff --git a/yunget-mygo/internal/uiapp/mobile_settings.go b/yunget-mygo/internal/uiapp/mobile_settings.go
+index 94c4d5c..85e2c5d 100644
+--- a/yunget-mygo/internal/uiapp/mobile_settings.go
++++ b/yunget-mygo/internal/uiapp/mobile_settings.go
+@@ -27,11 +27,11 @@ func (a *App) renderMobileSettingsTab(c *ui.Context, s M3Scheme, cfg store.Setti
+ 				}
+ 			})
+ 			// 1:1 对齐 2.7.48 SettingsSection.kt:45（color = MaterialTheme.colorScheme.surface，与画布自然融合，不做灰底纯白块）
+-			ui.Column(c).FillWidth().Radius(16).Background(s.Surface).Children(body)
++			iosGlassCard(ui.Column(c).FillWidth(), 16, s.Surface).Children(body)
+ 		})
+ 	}
+ 
+-	ui.Scroll(c.Key("mset-scroll")).Fill().Padding(8, 14, 24, 14).Children(func() {
++	ui.Scroll(c.Key("mset-scroll")).Fill().Padding(8, 14, iosMobileBottomInset(24), 14).Children(func() {
+ 		ui.Column(c).FillWidth().Gap(14).Children(func() {
+ 			// 1. SettingsOverview（SettingsScreen.kt:1808-1848：PrimaryContainer + 34dp 图标块 + 引擎名 + 并发摘要 + 右箭头）
+ 			engineName := "TurboDL"
+diff --git a/yunget-mygo/internal/uiapp/mobile_shell.go b/yunget-mygo/internal/uiapp/mobile_shell.go
+index be384f4..77c7a6e 100644
+--- a/yunget-mygo/internal/uiapp/mobile_shell.go
++++ b/yunget-mygo/internal/uiapp/mobile_shell.go
+@@ -119,7 +119,7 @@ func M3ProgressBar(c *ui.Context, s M3Scheme, ratio float64, activeColor ui.Colo
+ }
+ 
+ func M3Card(c *ui.Context, s M3Scheme, radius, padding float32, body func()) ui.Element {
+-	return ui.Column(c).FillWidth().Padding(padding).Gap(10).Radius(radius).Background(s.SurfaceContainerLow).Children(body)
++	return iosGlassCard(ui.Column(c).FillWidth().Padding(padding).Gap(10), radius, s.SurfaceContainerLow).Children(body)
+ }
+ 
+ func M3TintedCard(c *ui.Context, s M3Scheme, radius, padding float32, body func()) ui.Element {
+@@ -652,26 +652,35 @@ func (a *App) renderMobileShell(c *ui.Context, p Palette, cfg store.Settings, da
+ 		router.View(c, func(r *ui.Route) {
+ 			switch {
+ 			case r.Match("/"):
+-				ui.Column(c).Fill().Background(s.Background).Children(func() {
+-					a.renderMobileMainAppBar(c, s, a.currentTab)
+-					a.renderVersionPolicyBanner(c, p, cfg, true)
+-					ui.Box(c).Grow(1).FillWidth().Clip().Children(func() {
+-						if s.Classic {
+-							a.renderMobileClassicTab(c, s, cfg, a.currentTab)
+-						} else {
+-							switch a.currentTab {
+-							case TabResolve:
+-								a.renderMobileResolveTab(c, s, cfg)
+-							case TabDrive:
+-								a.renderMobileDriveTab(c, s, cfg)
+-							case TabDownload:
+-								a.renderMobileDownloadsTab(c, s, cfg)
+-							case TabSettings:
+-								a.renderMobileSettingsTab(c, s, cfg)
++				ui.Box(c).Fill().Background(s.Background).Children(func() {
++					ui.Column(c).Fill().Children(func() {
++						a.renderMobileMainAppBar(c, s, a.currentTab)
++						a.renderVersionPolicyBanner(c, p, cfg, true)
++						ui.Box(c).Grow(1).FillWidth().Clip().Children(func() {
++							if s.Classic {
++								a.renderMobileClassicTab(c, s, cfg, a.currentTab)
++							} else {
++								switch a.currentTab {
++								case TabResolve:
++									a.renderMobileResolveTab(c, s, cfg)
++								case TabDrive:
++									a.renderMobileDriveTab(c, s, cfg)
++								case TabDownload:
++									a.renderMobileDownloadsTab(c, s, cfg)
++								case TabSettings:
++									a.renderMobileSettingsTab(c, s, cfg)
++								}
+ 							}
++						})
++						if !iosLiquidGlass() {
++							a.renderMobileBottomBar(c, s)
+ 						}
+ 					})
+-					a.renderMobileBottomBar(c, s)
++					if iosLiquidGlass() {
++						ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Padding(0, 12, 8, 12).Children(func() {
++							a.renderMobileBottomBar(c, s)
++						})
++					}
+ 				})
+ 			case r.Match("/{rest...}"):
+ 				subPage := mobilePageFromPath(r.Param("rest"))
+@@ -701,8 +710,7 @@ func (a *App) renderMobileShell(c *ui.Context, p Palette, cfg store.Settings, da
+ 
+ // renderMobileBottomBar 1:1 对齐 2.7.48 PrimaryNavigation.kt（NavigationBar containerColor=surface，胶囊通过 Draw 绘制在图标底层，绝不遮挡图标）。
+ func (a *App) renderMobileBottomBar(c *ui.Context, s M3Scheme) {
+-	ui.Column(c).FillWidth().Shrink(0).Background(s.Surface).Children(func() {
+-		ui.Row(c).FillWidth().Height(74).Padding(6, 8, 8, 8).AlignItems(ui.Center).Children(func() {
++	barBody := func() {
+ 			tabs := []struct {
+ 				id      int
+ 				title   string
+@@ -762,7 +770,13 @@ func (a *App) renderMobileBottomBar(c *ui.Context, s M3Scheme) {
+ 					a.pushMobilePage("")
+ 				}
+ 			}
+-		})
++	}
++	if iosLiquidGlass() {
++		iosGlassBar(ui.Row(c).FillWidth().Height(64).Padding(6, 10, 6, 10).AlignItems(ui.Center), 32).Children(barBody)
++		return
++	}
++	ui.Column(c).FillWidth().Shrink(0).Background(s.Surface).Children(func() {
++		ui.Row(c).FillWidth().Height(74).Padding(6, 8, 8, 8).AlignItems(ui.Center).Children(barBody)
+ 	})
+ }
+ 
+@@ -770,7 +784,14 @@ func (a *App) renderMobileToast(c *ui.Context, s M3Scheme) {
+ 	if a.toastText == "" {
+ 		return
+ 	}
+-	ui.Box(c).Absolute().Bottom(86).Left(16).Right(16).Padding(12, 16).Radius(12).Background(s.OnSurface).Children(func() {
++	toast := ui.Box(c).Absolute().Bottom(iosMobileBottomInset(86)).Left(16).Right(16).Padding(12, 16).Radius(14)
++	if iosLiquidGlass() {
++		iosGlassCard(toast, 14, s.OnSurface).Children(func() {
++			ui.Text(c, a.toastText).FontSize(13).TextColor(s.OnSurface)
++		})
++		return
++	}
++	toast.Background(s.OnSurface).Children(func() {
+ 		ui.Text(c, a.toastText).FontSize(13).TextColor(s.SurfaceContainerLowest)
+ 	})
+ }
