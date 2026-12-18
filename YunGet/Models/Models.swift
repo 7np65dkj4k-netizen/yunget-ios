@@ -118,6 +118,7 @@ struct ParsedShare: Codable, Equatable {
     var pwd: String?
     var platform: SharePlatform
     var initialDir: String?
+    var rawUrl: String? = nil
 }
 
 struct ShareFile: Codable, Identifiable, Equatable, Hashable {

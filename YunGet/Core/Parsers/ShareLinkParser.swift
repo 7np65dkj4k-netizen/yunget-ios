@@ -89,6 +89,12 @@ enum ShareLinkParser {
         url = url.trimmingCharacters(in: trailingTrimSet)
         if url.isEmpty { return nil }
 
+        guard var parsed = parseURL(url, cleaned) else { return nil }
+        parsed.rawUrl = url
+        return parsed
+    }
+
+    private static func parseURL(_ url: String, _ cleaned: String) -> ParsedShare? {
         let textPwd = firstGroup(pwdInTextRegex, in: cleaned)
 
         if let sid = firstGroup(quarkShareIdRegex, in: url) {

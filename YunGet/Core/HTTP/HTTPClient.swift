@@ -116,6 +116,77 @@ final class HTTPClient {
     func head(_ url: String, headers: [String: String] = [:], timeout: TimeInterval = 20) async throws -> HTTPResponse {
         try await send(url, method: "HEAD", headers: headers, timeout: timeout)
     }
+
+    /// 不跟随重定向的请求（需要手动处理 3xx 与 Location 时使用，如蓝奏云）。
+    func sendNoRedirect(
+        _ url: String,
+        method: String = "GET",
+        headers: [String: String] = [:],
+        body: Data? = nil,
+        timeout: TimeInterval = 30
+    ) async throws -> HTTPResponse {
+        guard let parsed = URL(string: url), let scheme = parsed.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw HTTPError.invalidURL(url)
+        }
+        var request = URLRequest(url: parsed)
+        request.httpMethod = method
+        request.timeoutInterval = timeout
+        if request.value(forHTTPHeaderField: "User-Agent") == nil {
+            request.setValue(HTTPClient.userAgent, forHTTPHeaderField: "User-Agent")
+        }
+        for (key, value) in headers {
+            request.setValue(value, forHTTPHeaderField: key)
+        }
+        if let body = body {
+            request.httpBody = body
+        }
+        do {
+            let (data, response) = try await noRedirectSession.data(for: request)
+            let http = response as? HTTPURLResponse
+            var headerMap: [String: String] = [:]
+            if let http = http {
+                for (key, value) in http.allHeaderFields {
+                    headerMap["\(key)"] = "\(value)"
+                }
+            }
+            return HTTPResponse(data: data, status: http?.statusCode ?? 0, headers: headerMap, url: response.url)
+        } catch {
+            throw HTTPError.transport(error.localizedDescription)
+        }
+    }
+
+    func postFormNoRedirect(_ url: String, fields: [(String, String)], headers: [String: String] = [:], timeout: TimeInterval = 30) async throws -> HTTPResponse {
+        var comps = URLComponents()
+        comps.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
+        let body = Data((comps.percentEncodedQuery ?? "").utf8)
+        var h = headers
+        h["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+        return try await sendNoRedirect(url, method: "POST", headers: h, body: body, timeout: timeout)
+    }
+
+    private lazy var noRedirectSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = .shared
+        config.httpShouldSetCookies = true
+        config.httpCookieAcceptPolicy = .always
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 120
+        config.httpAdditionalHeaders = ["Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"]
+        return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }()
+}
+
+final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
 }
 
 // MARK: - JSON 便捷读取
