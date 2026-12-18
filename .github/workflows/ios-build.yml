@@ -102,3 +102,44 @@ jobs:
           name: build-log
           path: build.log
           if-no-files-found: ignore
+
+      - name: Build simulator app
+        if: success()
+        run: |
+          set -euo pipefail
+          cd upstream/yunget-mygo
+          "$GITHUB_WORKSPACE/mygo-bin" build -platform ios/simulator 2>&1 | tee "$GITHUB_WORKSPACE/sim-build.log"
+          ls -la build/ios-simulator
+
+      - name: Simulator smoke test (boot, install, launch, screenshot)
+        if: success()
+        run: |
+          set -uo pipefail
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "simulator udid: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b || true
+          APP=upstream/yunget-mygo/build/ios-simulator/YunGet.app
+          ls -la "$APP"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.yunget.app 2>&1 | tee launch.txt
+          sleep 15
+          xcrun simctl io "$UDID" screenshot screenshot.png || true
+          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i "yunget" | tee alive.txt || true
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "YunGet"' --style compact > app.log 2>&1 || true
+          tail -120 app.log || true
+          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i yunget || true
+          if grep -qi "yunget" alive.txt; then echo "APP_ALIVE"; else echo "APP_NOT_ALIVE"; fi
+
+      - name: Upload simulator artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-smoke
+          path: |
+            screenshot.png
+            app.log
+            alive.txt
+            launch.txt
+            sim-build.log
+          if-no-files-found: ignore
