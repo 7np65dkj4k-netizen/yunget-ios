@@ -1,3 +1,34 @@
+diff --git a/yunget-mygo/internal/store/store.go b/yunget-mygo/internal/store/store.go
+index 81648f8..3435716 100644
+--- a/yunget-mygo/internal/store/store.go
++++ b/yunget-mygo/internal/store/store.go
+@@ -264,7 +264,13 @@ func Open(dataDir string) (*Store, error) {
+ 		}
+ 	}
+ 	if dataDir == "" {
+-		if appData := os.Getenv("APPDATA"); appData != "" {
++		if runtime.GOOS == "ios" {
++			home, _ := os.UserHomeDir()
++			if home == "" {
++				home = "."
++			}
++			dataDir = filepath.Join(home, "Library", "Application Support", "YunGet")
++		} else if appData := os.Getenv("APPDATA"); appData != "" {
+ 			dataDir = filepath.Join(appData, "YunGet")
+ 		} else {
+ 			home, _ := os.UserHomeDir()
+@@ -313,6 +319,11 @@ func randomHex16() string {
+ 
+ func defaultSettings(dataDir string) Settings {
+ 	dlDir := strings.TrimSpace(os.Getenv("YUNGET_DOWNLOAD_DIR"))
++	if dlDir == "" && runtime.GOOS == "ios" {
++		if home, err := os.UserHomeDir(); err == nil && home != "" {
++			dlDir = filepath.Join(home, "Documents", "Downloads")
++		}
++	}
+ 	if dlDir == "" && runtime.GOOS == "android" {
+ 		pub := "/storage/emulated/0/Download/YunGet"
+ 		if err := os.MkdirAll(pub, 0o755); err == nil {
 diff --git a/yunget-mygo/internal/uiapp/mobile_classic.go b/yunget-mygo/internal/uiapp/mobile_classic.go
 index 9c36703..ea9b354 100644
 --- a/yunget-mygo/internal/uiapp/mobile_classic.go
