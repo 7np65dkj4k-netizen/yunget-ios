@@ -1,0 +1,9 @@
+node_modules/
+build/
+DerivedData/
+downloads/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+Payload/
+*.ipa
